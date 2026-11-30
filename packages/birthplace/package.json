@@ -1,6 +1,6 @@
 {
   "name": "birthplace",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Record where and when an artifact was built and load it into OpenTelemetry Node.js resources",
   "license": "MIT",
   "author": "thilllon",

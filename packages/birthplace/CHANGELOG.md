@@ -1,5 +1,11 @@
 # birthplace
 
+## 1.0.2
+
+### Patch Changes
+
+- c7593c2: Link the repository, homepage and issue tracker to the nestjs-kit repository, which builds and publishes birthplace, remove the `engines.pnpm` requirement, and include the MIT `LICENSE` file and the declaration maps in the package.
+
 ## 1.0.1
 
 ### Patch Changes
