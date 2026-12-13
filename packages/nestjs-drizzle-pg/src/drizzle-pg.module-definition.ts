@@ -47,18 +47,21 @@ const {
               return pool;
             }
             const client = new Client(options.pgConfig?.config);
-            try {
-              await client.connect();
-            } catch (error) {
-              await client.end().catch(() => undefined);
-              throw error;
-            }
+            // pg reports connection failures through connect(); an error
+            // arriving in the same read as ReadyForQuery is emitted before
+            // connect() resolves.
             watchConnectionErrors(
               client,
               "client",
               alias,
               options.onConnectionError,
             );
+            try {
+              await client.connect();
+            } catch (error) {
+              await client.end().catch(() => undefined);
+              throw error;
+            }
             return client;
           },
         },

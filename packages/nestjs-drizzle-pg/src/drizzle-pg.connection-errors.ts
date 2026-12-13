@@ -49,7 +49,7 @@ export function watchConnectionErrors(
     const handlerFailed = (cause: unknown) =>
       logger.error(
         `onConnectionError failed (alias "${alias}")`,
-        cause instanceof Error ? cause.stack : String(cause),
+        describeCause(cause),
       );
     try {
       Promise.resolve(onConnectionError(error, context)).catch(handlerFailed);
@@ -72,4 +72,15 @@ export function watchConnectionErrors(
       queueMicrotask(() => report(error, client, "checkout")),
     );
   });
+}
+
+function describeCause(cause: unknown): string | undefined {
+  if (cause instanceof Error) {
+    return cause.stack;
+  }
+  try {
+    return String(cause);
+  } catch {
+    return "non-string value";
+  }
 }

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     config: unknown;
     emit: (event: string, ...args: unknown[]) => boolean;
     listenerCount: (event: string) => number;
+    errorListenersAtConnect?: number;
     connect: ReturnType<typeof vi.fn>;
     end: ReturnType<typeof vi.fn>;
     query: ReturnType<typeof vi.fn>;
@@ -21,7 +22,9 @@ vi.mock("pg", async () => {
   const { EventEmitter } =
     await vi.importActual<typeof import("node:events")>("node:events");
   class Connection extends EventEmitter {
+    errorListenersAtConnect?: number;
     connect = vi.fn(async () => {
+      this.errorListenersAtConnect = this.listenerCount("error");
       if (mocks.connectError) {
         throw mocks.connectError;
       }
@@ -235,6 +238,7 @@ describe("Drizzle module", () => {
       ],
     }).compile();
     expect(mocks.connections[0]?.connect).toHaveBeenCalledOnce();
+    expect(mocks.connections[0]?.errorListenersAtConnect).toBe(1);
     mocks.connections[0]?.query.mockRejectedValueOnce(new Error("offline"));
     expect(await module.get(DrizzlePgService).ping()).toBe(false);
     await module.close();
@@ -324,6 +328,12 @@ describe("Drizzle module", () => {
         throw new Error("handler failed");
       },
     ],
+    [
+      "non-Error throwing",
+      () => {
+        throw Object.create(null);
+      },
+    ],
   ])(
     "logs a %s onConnectionError instead of raising it",
     async (_, handler) => {
@@ -347,7 +357,7 @@ describe("Drizzle module", () => {
       await expect
         .poll(() => error.mock.calls[0]?.[0])
         .toBe('onConnectionError failed (alias "default")');
-      expect(error.mock.calls[0]?.[1]).toContain("handler failed");
+      expect(error.mock.calls[0]?.[1]).toEqual(expect.any(String));
       error.mockRestore();
       await module.close();
     },
