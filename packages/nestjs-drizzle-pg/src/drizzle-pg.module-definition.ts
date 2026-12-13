@@ -1,3 +1,4 @@
+import { watchConnectionErrors } from "./drizzle-pg.connection-errors";
 import { DrizzlePgService } from "./drizzle-pg.service";
 import { ConfigurableModuleBuilder } from "@nestjs/common";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -16,7 +17,9 @@ const {
   MODULE_OPTIONS_TOKEN: moduleOptionsToken,
   ASYNC_OPTIONS_TYPE,
   OPTIONS_TYPE,
-} = new ConfigurableModuleBuilder<DrizzlePgModuleOptions>()
+} = new ConfigurableModuleBuilder<DrizzlePgModuleOptions>({
+  alwaysTransient: true,
+})
   .setExtras<DrizzlePgModuleExtras>(
     { alias: defaultTokenAlias, global: false },
     (definition, extras) => {
@@ -32,8 +35,16 @@ const {
           provide: connectionToken,
           inject: [getDrizzlePgOptionsToken()],
           useFactory: async (options: DrizzlePgModuleOptions) => {
+            const alias = extras.alias || defaultTokenAlias;
             if (options.pgConfig?.type === "pool") {
-              return new Pool(options.pgConfig.config);
+              const pool = new Pool(options.pgConfig.config);
+              watchConnectionErrors(
+                pool,
+                "pool",
+                alias,
+                options.onConnectionError,
+              );
+              return pool;
             }
             const client = new Client(options.pgConfig?.config);
             try {
@@ -42,6 +53,12 @@ const {
               await client.end().catch(() => undefined);
               throw error;
             }
+            watchConnectionErrors(
+              client,
+              "client",
+              alias,
+              options.onConnectionError,
+            );
             return client;
           },
         },
@@ -52,7 +69,7 @@ const {
             options: DrizzlePgModuleOptions,
             connection: Pool | Client,
           ): NodePgDatabase<Record<string, unknown>> => {
-            return drizzle(connection, options.drizzleConfig ?? {});
+            return drizzle({ ...options.drizzleConfig, client: connection });
           },
         },
       );

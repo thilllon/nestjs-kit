@@ -172,3 +172,106 @@ it("isolates named client and default pool queries, raw injection and shutdown",
     }
   }
 });
+
+describe("terminated backends", () => {
+  const register = (
+    type: "pool" | "client",
+    applicationName: string,
+    onConnectionError: (error: Error, context: object) => void,
+  ) =>
+    Test.createTestingModule({
+      imports: [
+        DrizzlePgModule.register({
+          pgConfig: {
+            type,
+            config: { ...connection, application_name: applicationName },
+          },
+          onConnectionError,
+        }),
+      ],
+    }).compile();
+
+  const terminate = async (observer: Client, pid: number) => {
+    await observer.query("select pg_terminate_backend($1)", [pid]);
+  };
+
+  it("keeps the process alive when an idle pool connection is terminated", async () => {
+    const errors: [Error, object][] = [];
+    const observer = new Client(connection);
+    await observer.connect();
+    const module = await register(
+      "pool",
+      `drizzle-idle-${randomUUID()}`,
+      (error, context) => errors.push([error, context]),
+    );
+    try {
+      const db = module.get<NodePgDatabase & { $client: Pool }>(
+        getDrizzlePgToken(),
+      );
+      expect(db.$client).toBe(module.get(getPgConnectionToken()));
+      const pid = (await db.execute(sql`select pg_backend_pid() as pid`))
+        .rows[0]?.pid as number;
+      await terminate(observer, pid);
+      await expect.poll(() => errors.length).toBe(1);
+      expect((errors[0]![0] as Error & { code?: string }).code).toBe("57P01");
+      expect(errors[0]![1]).toEqual({ alias: "default", source: "pool" });
+      const next = await db.execute(sql`select pg_backend_pid() as pid`);
+      expect(next.rows[0]?.pid).not.toBe(pid);
+    } finally {
+      await module.close();
+      await observer.end();
+    }
+  });
+
+  it("rejects a transaction whose connection is terminated and recovers", async () => {
+    const errors: [Error, object][] = [];
+    const observer = new Client(connection);
+    await observer.connect();
+    const module = await register(
+      "pool",
+      `drizzle-transaction-${randomUUID()}`,
+      (error, context) => errors.push([error, context]),
+    );
+    try {
+      const db = module.get<NodePgDatabase>(getDrizzlePgToken());
+      await expect(
+        db.transaction(async (tx) => {
+          const pid = (await tx.execute(sql`select pg_backend_pid() as pid`))
+            .rows[0]?.pid as number;
+          await terminate(observer, pid);
+          await tx.execute(sql`select pg_sleep(0.1)`);
+        }),
+      ).rejects.toThrow();
+      await expect.poll(() => errors.length).toBe(1);
+      expect(errors[0]![1]).toEqual({ alias: "default", source: "checkout" });
+      const next = await db.execute(sql`select 1 as value`);
+      expect(next.rows).toEqual([{ value: 1 }]);
+    } finally {
+      await module.close();
+      await observer.end();
+    }
+  });
+
+  it("keeps the process alive when a dedicated client is terminated", async () => {
+    const errors: [Error, object][] = [];
+    const observer = new Client(connection);
+    await observer.connect();
+    const module = await register(
+      "client",
+      `drizzle-client-${randomUUID()}`,
+      (error, context) => errors.push([error, context]),
+    );
+    try {
+      const client = module.get<Client>(getPgConnectionToken());
+      const pid = (await client.query("select pg_backend_pid() as pid")).rows[0]
+        ?.pid as number;
+      await terminate(observer, pid);
+      await expect.poll(() => errors.length).toBe(1);
+      expect(errors[0]![1]).toEqual({ alias: "default", source: "client" });
+      expect(await module.get(DrizzlePgService).ping()).toBe(false);
+    } finally {
+      await module.close().catch(() => undefined);
+      await observer.end();
+    }
+  });
+});
