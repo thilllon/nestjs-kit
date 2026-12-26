@@ -797,7 +797,7 @@ importers:
         version: 3.0.0(graphql@16.15.0)
       graphql-ws:
         specifier: 6.4.1
-        version: 6.4.1(@fastify/websocket@11.3.1)(graphql@16.15.0)(ws@8.22.2)
+        version: 6.4.1(@fastify/websocket@11.3.1)(graphql@16.15.0)(ws@8.23.0)
       ioredis:
         specifier: 6.0.0
         version: 6.0.0
@@ -850,8 +850,8 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.9.0)(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15))
       ws:
-        specifier: 8.22.2
-        version: 8.22.2
+        specifier: 8.23.0
+        version: 8.23.0
 
   packages/nestjskit__better-auth/examples/express:
     dependencies:
@@ -5759,6 +5759,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xml-naming@0.3.0:
     resolution: {integrity: sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ==}
     engines: {node: '>=16.0.0'}
@@ -8662,12 +8674,12 @@ snapshots:
       '@fastify/websocket': 11.3.1
       ws: 8.22.1
 
-  graphql-ws@6.4.1(@fastify/websocket@11.3.1)(graphql@16.15.0)(ws@8.22.2):
+  graphql-ws@6.4.1(@fastify/websocket@11.3.1)(graphql@16.15.0)(ws@8.23.0):
     dependencies:
       graphql: 16.15.0
     optionalDependencies:
       '@fastify/websocket': 11.3.1
-      ws: 8.22.2
+      ws: 8.23.0
 
   graphql@16.15.0: {}
 
@@ -9038,7 +9050,7 @@ snapshots:
       socks: 2.8.10
       split2: 4.2.0
       worker-timers: 8.0.34
-      ws: 8.22.2
+      ws: 8.23.0
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -10044,6 +10056,8 @@ snapshots:
   ws@8.22.1: {}
 
   ws@8.22.2: {}
+
+  ws@8.23.0: {}
 
   xml-naming@0.3.0: {}
 
